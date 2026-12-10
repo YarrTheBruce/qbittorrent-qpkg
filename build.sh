@@ -92,7 +92,13 @@ QDK_PATH="$TOOLKIT_DIR"
 EOF
 
 echo "==> Resolving latest qbittorrent-nox-static release..."
-release_json="$(curl -fsSL "https://api.github.com/repos/${NOX_REPO}/releases/latest")"
+# Authenticate when a token is available (CI): unauthenticated API calls
+# from shared runner IPs routinely hit the rate limit and return 403.
+api_auth=()
+if [ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ]; then
+    api_auth=(-H "Authorization: Bearer ${GH_TOKEN:-${GITHUB_TOKEN:-}}")
+fi
+release_json="$(curl -fsSL "${api_auth[@]}" "https://api.github.com/repos/${NOX_REPO}/releases/latest")"
 tag="$(printf '%s' "$release_json" | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')"
 qbt_version="$(printf '%s' "$tag" | sed -E 's/^release-([0-9.]+)_.*/\1/')"
 

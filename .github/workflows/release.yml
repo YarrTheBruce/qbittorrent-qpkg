@@ -24,7 +24,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       should_release: ${{ steps.check.outputs.should_release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # Full package version is <qbt_version>-<QPKG_REVISION>, matching
       # build.sh. Checking against the full version (not qbt_version alone)
@@ -32,9 +32,11 @@ jobs:
       # just a new upstream qBittorrent release.
       - name: Resolve full package version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(curl -fsSL https://api.github.com/repos/userdocs/qbittorrent-nox-static/releases/latest \
-            | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')
+          # Authenticated via GH_TOKEN; unauthenticated calls get rate-limited (403).
+          tag=$(gh api repos/userdocs/qbittorrent-nox-static/releases/latest --jq .tag_name)
           qbt_version=$(printf '%s' "$tag" | sed -E 's/^release-([0-9.]+)_.*/\1/')
           if [ -z "$qbt_version" ]; then
             echo "Failed to resolve latest qbittorrent-nox-static version" >&2
@@ -73,12 +75,14 @@ jobs:
     if: needs.check-version.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential
 
       - name: Build QPKGs for all supported architectures
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./build.sh
 
       - name: Remove existing release/tag before re-publishing
